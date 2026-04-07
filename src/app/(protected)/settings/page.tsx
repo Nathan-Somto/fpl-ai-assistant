@@ -39,15 +39,15 @@ export default function SettingsPage() {
   } = useSettings();
 
   const userData = useQuery(
-    api.users.getUserWithTeam,
+    api.users.getUserByClerkId,
     user ? { clerkId: user.id } : "skip"
   );
 
   const fplTeamInfo = userData?.fplId
     ? {
         fplId: userData.fplId,
-        teamName: userData.team?.teamName ?? "Your Team",
-        managerName: userData.team?.managerName ?? userData.name ?? "Manager",
+        teamName: "Your Team",
+        managerName: userData.name ?? "Manager",
       }
     : null;
 
@@ -62,7 +62,7 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen relative bg-app-bg text-white pb-24">
       {/* Header */}
-      <div className="!sticky z-[10] w-full mx-auto top-0 z-10 border-b border-border-theme bg-app-bg/90 px-4 py-3 backdrop-blur-md">
+      <div className="sticky z-10 w-full mx-auto top-0 border-b border-border-theme bg-app-bg/90 px-4 py-3 backdrop-blur-md">
         <div className="flex items-center max-w-5xl mx-auto justify-between">
           <div className="flex items-center gap-3">
             <button

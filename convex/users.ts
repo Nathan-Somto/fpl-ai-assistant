@@ -1,7 +1,20 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
-// Create a new user
+// ─── Queries ─────────────────────────────────────────────────────────────────
+
+export const getUserByClerkId = query({
+  args: { clerkId: v.string() },
+  handler: async (ctx, { clerkId }) => {
+    return await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
+      .unique();
+  },
+});
+
+// ─── Mutations ────────────────────────────────────────────────────────────────
+
 export const createUser = mutation({
   args: {
     clerkId: v.string(),
@@ -9,181 +22,134 @@ export const createUser = mutation({
     name: v.string(),
   },
   handler: async (ctx, args) => {
-    // Check if user already exists
-    const existingUser = await ctx.db
+    const existing = await ctx.db
       .query("users")
       .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
       .unique();
+    if (existing) return existing._id;
 
-    if (existingUser) {
-      return existingUser._id;
-    }
-
-    // Create new user
-    const userId = await ctx.db.insert("users", {
+    return await ctx.db.insert("users", {
       clerkId: args.clerkId,
       email: args.email,
       name: args.name,
-      fplId: undefined,
       onboardingComplete: false,
       createdAt: Date.now(),
     });
-
-    return userId;
   },
 });
 
-// Get user by Clerk ID
-export const getUserByClerkId = query({
-  args: { clerkId: v.string() },
-  handler: async (ctx, args) => {
-    return await ctx.db
-      .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
-      .unique();
-  },
-});
-
-// Update user FPL ID
+// Marks onboarding complete and stores the FPL ID
 export const updateUserFplId = mutation({
   args: {
     clerkId: v.string(),
     fplId: v.string(),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { clerkId, fplId }) => {
     const user = await ctx.db
       .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
       .unique();
-
-    if (!user) {
-      throw new Error("User not found");
-    }
+    if (!user) throw new Error("User not found");
 
     await ctx.db.patch(user._id, {
-      fplId: args.fplId,
+      fplId,
       onboardingComplete: true,
+      updatedAt: Date.now(),
     });
   },
 });
 
-// Update user information
+// Update FPL ID without touching onboardingComplete (e.g. from settings)
+export const updateFplId = mutation({
+  args: {
+    clerkId: v.string(),
+    fplId: v.string(),
+  },
+  handler: async (ctx, { clerkId, fplId }) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
+      .unique();
+    if (!user) throw new Error("User not found");
+
+    await ctx.db.patch(user._id, { fplId, updatedAt: Date.now() });
+  },
+});
+
+// Update profile fields (name, email)
 export const updateUser = mutation({
   args: {
     clerkId: v.string(),
     email: v.optional(v.string()),
     name: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { clerkId, email, name }) => {
     const user = await ctx.db
       .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
       .unique();
+    if (!user) throw new Error("User not found");
 
-    if (!user) {
-      throw new Error("User not found");
-    }
+    const patch: Record<string, unknown> = { updatedAt: Date.now() };
+    if (email !== undefined) patch.email = email;
+    if (name !== undefined) patch.name = name;
 
-    const updates: { email?: string; name?: string } = {};
-    if (args.email) updates.email = args.email;
-    if (args.name) updates.name = args.name;
-
-    await ctx.db.patch(user._id, updates);
+    await ctx.db.patch(user._id, patch);
     return user._id;
   },
 });
 
-// Update user FPL ID only (without marking onboarding complete)
-export const updateFplId = mutation({
+// Update user preferences (assistant name, theme, goals)
+export const updatePreferences = mutation({
   args: {
     clerkId: v.string(),
-    fplId: v.string(),
+    assistantName: v.optional(v.string()),
+    themeId: v.optional(v.string()),
+    targetRank: v.optional(v.number()),
+    seasonGoal: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { clerkId, assistantName, themeId, targetRank, seasonGoal }) => {
     const user = await ctx.db
       .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
       .unique();
+    if (!user) throw new Error("User not found");
 
-    if (!user) {
-      throw new Error("User not found");
-    }
+    const patch: Record<string, unknown> = { updatedAt: Date.now() };
+    if (assistantName !== undefined) patch.assistantName = assistantName;
+    if (themeId !== undefined) patch.themeId = themeId;
+    if (targetRank !== undefined) patch.targetRank = targetRank;
+    if (seasonGoal !== undefined) patch.seasonGoal = seasonGoal;
 
-    await ctx.db.patch(user._id, { fplId: args.fplId });
+    await ctx.db.patch(user._id, patch);
   },
 });
 
-// Delete all data for a user (for account deletion)
+// Hard delete — removes user + all chat sessions + all messages
 export const deleteAllUserData = mutation({
   args: { clerkId: v.string() },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { clerkId }) => {
     const user = await ctx.db
       .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
       .unique();
-
     if (!user) return;
 
-    // Delete fplTeams
-    const teams = await ctx.db
-      .query("fplTeams")
-      .withIndex("by_user_id", (q) => q.eq("userId", user._id))
-      .collect();
-    for (const team of teams) {
-      await ctx.db.delete(team._id);
-    }
-
-    // Delete userPlayers
-    const players = await ctx.db
-      .query("userPlayers")
-      .withIndex("by_user_id", (q) => q.eq("userId", user._id))
-      .collect();
-    for (const player of players) {
-      await ctx.db.delete(player._id);
-    }
-
-    // Delete chat sessions + messages
+    // Delete chat messages for every session owned by this user
     const sessions = await ctx.db
       .query("chatSessions")
       .withIndex("by_user_id", (q) => q.eq("userId", user._id))
       .collect();
+
     for (const session of sessions) {
       const messages = await ctx.db
         .query("chatMessages")
-        .withIndex("by_session_id", (q) => q.eq("sessionId", session.sessionId))
+        .withIndex("by_session_id", (q) => q.eq("sessionId", session._id))
         .collect();
-      for (const msg of messages) {
-        await ctx.db.delete(msg._id);
-      }
+      for (const msg of messages) await ctx.db.delete(msg._id);
       await ctx.db.delete(session._id);
     }
 
-    // Delete user record
     await ctx.db.delete(user._id);
-  },
-});
-
-// Get user with FPL team data
-export const getUserWithTeam = query({
-  args: { clerkId: v.string() },
-  handler: async (ctx, args) => {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
-      .unique();
-
-    if (!user) {
-      return null;
-    }
-
-    const team = user.fplId ? await ctx.db
-      .query("fplTeams")
-      .withIndex("by_user_id", (q) => q.eq("userId", user._id))
-      .first() : null;
-
-    return {
-      ...user,
-      team,
-    };
   },
 });
