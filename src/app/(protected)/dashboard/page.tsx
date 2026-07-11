@@ -1,17 +1,7 @@
 import { Suspense } from 'react';
 import { DashboardClient } from './DashboardClient';
-import { WidgetSection } from '@/components/widgets/WidgetSection';
-import {
-  FixtureDifficultySkeleton,
-  FormSkeleton,
-  CaptaincySkeleton,
-  TransferTrendsSkeleton,
-  TeamValueSkeleton,
-  DifferentialSkeleton,
-  PointsProjectionSkeleton,
-  ChipAdvisorSkeleton,
-  PriceChangeSkeleton,
-} from '@/components/widgets';
+import { DecisionTiles, DecisionTilesSkeleton } from '@/components/dashboard/DecisionTiles';
+import { InsightsColumn, InsightsColumnSkeleton } from '@/components/dashboard/InsightsColumn';
 
 interface Props {
   searchParams: Promise<{ fplId?: string }>;
@@ -20,29 +10,25 @@ interface Props {
 export default async function DashboardPage({ searchParams }: Props) {
   const { fplId } = await searchParams;
   const numericFplId = fplId ? parseInt(fplId) : null;
+  const validFplId = numericFplId !== null && !isNaN(numericFplId);
 
-  const widgetsSlot =
-    numericFplId !== null && !isNaN(numericFplId) ? (
-      <Suspense
-        fallback={
-          <div className='grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mt-4'>
-            <FixtureDifficultySkeleton />
-            <FormSkeleton />
-            <CaptaincySkeleton />
-            <TransferTrendsSkeleton />
-            <TeamValueSkeleton />
-            <DifferentialSkeleton />
-            <PointsProjectionSkeleton />
-            <ChipAdvisorSkeleton />
-            <PriceChangeSkeleton />
-          </div>
-        }
-      >
-        <WidgetSection fplId={numericFplId} />
-      </Suspense>
-    ) : null;
+  const decisionTilesSlot = validFplId ? (
+    <Suspense fallback={<DecisionTilesSkeleton />}>
+      <DecisionTiles fplId={numericFplId!} />
+    </Suspense>
+  ) : null;
+
+  const insightsSlot = validFplId ? (
+    <Suspense fallback={<InsightsColumnSkeleton />}>
+      <InsightsColumn fplId={numericFplId!} />
+    </Suspense>
+  ) : null;
 
   return (
-    <DashboardClient initialFplId={fplId} widgetsSlot={widgetsSlot} />
+    <DashboardClient
+      initialFplId={fplId}
+      decisionTilesSlot={decisionTilesSlot}
+      insightsSlot={insightsSlot}
+    />
   );
 }

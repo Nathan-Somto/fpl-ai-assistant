@@ -1,4 +1,5 @@
 export type ThemeId =
+  | "turf"
   | "default"
   | "bubble-gum"
   | "ocean"
@@ -37,8 +38,16 @@ export interface SettingsState {
 
 export const THEME_PRESETS: ThemePreset[] = [
   {
+    id: "turf",
+    name: "Turf",
+    primaryColor: "#1e6f4c",
+    secondaryColor: "#e7a33e",
+    bgColor: "#0b0e11",
+    description: "Pitch green & floodlight",
+  },
+  {
     id: "default",
-    name: "Default",
+    name: "Classic",
     primaryColor: "#7c3aed",
     secondaryColor: "#a855f7",
     bgColor: "#060d08",
@@ -117,7 +126,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
 
 export const DEFAULT_ASSISTANT_NAME = "FPL Assist";
 export const DEFAULT_MODEL: AnthropicModel = "claude-sonnet-4-5";
-export const DEFAULT_THEME: ThemeId = "default";
+export const DEFAULT_THEME: ThemeId = "turf";
 
 // localStorage keys
 export const LS_API_KEY = "fpl_assistant_api_key";

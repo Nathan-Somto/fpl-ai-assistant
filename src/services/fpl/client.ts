@@ -198,6 +198,14 @@ class FPLApiClient {
       }
 
       const { picks, entry_history } = picksResponse.data;
+
+      // Next deadline still to come, and whether the current gameweek is mid-play
+      const nowSeconds = Date.now() / 1000;
+      const nextEvent = events.find((e) => e.deadline_time_epoch > nowSeconds);
+      const currentEvent = events.find((e) => e.is_current);
+      const isGameweekLive = currentEvent
+        ? !currentEvent.finished && currentEvent.deadline_time_epoch <= nowSeconds
+        : false;
       
       // Process player data
       const processedPlayers: ProcessedPlayer[] = picks.map(pick => {
@@ -257,6 +265,8 @@ class FPLApiClient {
         currentGameweek: currentGW,
         favouriteTeamCode: favouriteTeam?.code ?? null,
         favouriteTeamName: favouriteTeam?.name ?? null,
+        nextDeadlineEpoch: nextEvent?.deadline_time_epoch ?? null,
+        isGameweekLive,
       };
 
       return {

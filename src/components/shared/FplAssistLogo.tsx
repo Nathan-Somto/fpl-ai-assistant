@@ -65,19 +65,19 @@ export function FplAssistLogo({ variant = "full", className = "", iconSize = 22 
 
         <defs>
           <linearGradient id="icon-grad" x1="0" y1="0" x2="310" y2="310" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#a855f7" />
-            <stop offset="100%" stopColor="#7c3aed" />
+            <stop offset="0%" stopColor="#e7a33e" />
+            <stop offset="100%" stopColor="#1e6f4c" />
           </linearGradient>
           <radialGradient id="globe-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#a855f7" />
-            <stop offset="100%" stopColor="#7c3aed" stopOpacity="0" />
+            <stop offset="0%" stopColor="#e7a33e" />
+            <stop offset="100%" stopColor="#1e6f4c" stopOpacity="0" />
           </radialGradient>
         </defs>
       </svg>
 
       {variant === "full" && (
-        <span className="font-black tracking-tight text-white leading-none">
-          FPL <span className="text-purple-400">Assist</span>
+        <span className="font-display font-black tracking-tight text-white leading-none">
+          FPL <span className="text-floodlight">Assist</span>
         </span>
       )}
     </div>

@@ -7,8 +7,8 @@ const convexSiteUrl = process.env.CONVEX_SITE_URL || process.env.NEXT_PUBLIC_CON
 
 // Create route matchers
 const isProtectedRoute = createRouteMatcher([
-  '/dashboard(.*)',
-  '/assistant(.*)',
+  /* '/dashboard(.*)',
+  '/assistant(.*)', */
   '/onboarding(.*)',
 ])
 

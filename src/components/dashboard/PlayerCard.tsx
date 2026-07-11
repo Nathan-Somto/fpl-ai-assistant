@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { motion, AnimatePresence } from "framer-motion";
 import type { ProcessedPlayer } from "@/services/fpl/types";
 import {
   Dialog,
@@ -17,11 +18,11 @@ interface PlayerCardProps {
   isBench?: boolean;
 }
 
-const POSITION_COLORS: Record<number, { stripe: string; glow: string; label: string; text: string }> = {
-  1: { stripe: "from-amber-500 to-amber-700",     glow: "shadow-amber-500/30",   label: "GK",  text: "text-amber-400" },
-  2: { stripe: "from-blue-500 to-blue-700",       glow: "shadow-blue-500/30",    label: "DEF", text: "text-blue-400" },
-  3: { stripe: "from-emerald-500 to-emerald-700", glow: "shadow-emerald-500/30", label: "MID", text: "text-emerald-400" },
-  4: { stripe: "from-red-500 to-red-700",         glow: "shadow-red-500/30",     label: "FWD", text: "text-red-400" },
+const POSITION_COLORS: Record<number, { stripe: string; label: string; text: string }> = {
+  1: { stripe: "bg-amber-400/70",   label: "GK",  text: "text-amber-300/80" },
+  2: { stripe: "bg-sky-400/70",     label: "DEF", text: "text-sky-300/80" },
+  3: { stripe: "bg-emerald-400/70", label: "MID", text: "text-emerald-300/80" },
+  4: { stripe: "bg-rose-400/70",    label: "FWD", text: "text-rose-300/80" },
 };
 
 function getJerseyUrl(teamCode: number, isGk: boolean) {
@@ -38,28 +39,33 @@ function StatRow({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+/** Presentational marker — hover preview + tap-to-inspect. Drag is handled by the
+ *  dnd-kit wrapper (SortablePlayerSlot) one level up; this component knows nothing about it. */
 export function PlayerCard({ player, isCaptain, isViceCaptain, isBench }: PlayerCardProps) {
   const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const pos = POSITION_COLORS[player.element_type] ?? POSITION_COLORS[3];
   const jerseyUrl = getJerseyUrl(player.team_code, player.element_type === 1);
+
+  const ringShadow = isCaptain
+    ? "0 0 0 1.5px var(--floodlight)"
+    : isViceCaptain
+    ? "0 0 0 1.5px rgba(255,255,255,0.35)"
+    : undefined;
 
   return (
     <>
       <div
-        className={`flex flex-col items-center gap-0.5 group cursor-pointer ${
-          isBench ? "opacity-70" : ""
-        }`}
-        onClick={() => setOpen(true)}
+        className={`relative flex flex-col items-center gap-0.5 ${isBench ? "opacity-70" : ""}`}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
       >
         <div
-          className={`
-            relative w-14 rounded-lg overflow-hidden
-            bg-[#0d1f12] border border-white/10 shadow-lg ${pos.glow}
-            transition-all duration-200
-            hover:scale-105 hover:border-white/30 hover:shadow-xl
-          `}
+          onClick={() => setOpen(true)}
+          className="relative w-14 rounded-lg overflow-hidden bg-black/25 border border-white/10 cursor-pointer transition-all duration-200 hover:scale-[1.06] hover:-translate-y-0.5 hover:border-white/30"
+          style={{ boxShadow: ringShadow }}
         >
-          <div className={`h-0.5 w-full bg-linear-to-r ${pos.stripe}`} />
+          <div className={`h-0.5 w-full ${pos.stripe}`} />
 
           <div className="flex justify-center pt-1.5 pb-0.5">
             <Image
@@ -67,40 +73,56 @@ export function PlayerCard({ player, isCaptain, isViceCaptain, isBench }: Player
               alt={player.team_short_name}
               width={36}
               height={40}
-              className="drop-shadow-lg object-contain"
+              className="drop-shadow-lg object-contain pointer-events-none"
               style={{ height: "36px", width: "auto" }}
               unoptimized
+              draggable={false}
             />
           </div>
 
-          <div className={`mx-1 mb-1 rounded text-center bg-linear-to-r ${pos.stripe} py-0.5`}>
-            <span className="text-white text-[11px] font-black leading-none">
+          <div className="mx-1 mb-1 rounded border border-white/10 text-center py-0.5">
+            <span className="font-mono text-white text-[11px] font-bold leading-none">
               {player.event_points}
             </span>
-            <span className="text-white/70 text-[8px] ml-0.5">pts</span>
+            <span className="text-white/40 text-[8px] ml-0.5">pts</span>
           </div>
 
           {(isCaptain || isViceCaptain) && (
-            <div
-              className={`
-                absolute top-1 right-1 w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black
-                ${isCaptain ? "bg-amber-400 text-black" : "bg-white/80 text-black"}
-                shadow-lg
-              `}
+            <span
+              className="absolute top-1 right-1 font-mono text-[9px] font-black leading-none"
+              style={{ color: isCaptain ? "var(--floodlight)" : "rgba(255,255,255,0.6)" }}
             >
               {isCaptain ? "C" : "V"}
-            </div>
+            </span>
           )}
         </div>
 
-        <div className="bg-black/60 backdrop-blur-sm border border-white/10 rounded px-1.5 py-0.5 w-14 text-center">
+        <div className="bg-dugout/70 backdrop-blur-sm border border-white/10 rounded px-1.5 py-0.5 w-14 text-center">
           <span className="text-white text-[10px] font-bold leading-none truncate block">
             {player.web_name}
           </span>
-          <span className="text-white/50 text-[8px] leading-none">
+          <span className="font-mono text-white/45 text-[8px] leading-none">
             {player.price_formatted}
           </span>
         </div>
+
+        {/* Hover preview — quick glance, distinct from the full tap-to-open dialog */}
+        <AnimatePresence>
+          {hovered && (
+            <motion.div
+              initial={{ opacity: 0, y: 4, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.96 }}
+              transition={{ duration: 0.15 }}
+              className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-20 whitespace-nowrap rounded-md border border-border-theme bg-dugout px-2.5 py-1.5 pointer-events-none shadow-lg"
+            >
+              <p className="text-white text-[11px] font-bold leading-tight">{player.web_name}</p>
+              <p className="font-mono text-white/50 text-[9px] leading-tight">
+                {pos.label} · {player.total_points} pts · Form {player.form}
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -108,7 +130,10 @@ export function PlayerCard({ player, isCaptain, isViceCaptain, isBench }: Player
           {/* Hero */}
           <div
             className="relative flex items-end gap-4 px-5 pt-6 pb-4"
-            style={{ background: "linear-gradient(135deg, #0f2610 0%, #1a3a1a 100%)" }}
+            style={{
+              background:
+                "linear-gradient(135deg, var(--dugout) 0%, color-mix(in srgb, var(--accent-primary) 30%, var(--dugout)) 100%)",
+            }}
           >
             <Image
               src={jerseyUrl}
@@ -124,10 +149,10 @@ export function PlayerCard({ player, isCaptain, isViceCaptain, isBench }: Player
                   {pos.label}
                 </span>
                 {isCaptain && (
-                  <span className="text-[10px] font-black bg-amber-400 text-black rounded px-1">C</span>
+                  <span className="font-mono text-[10px] font-black rounded px-1" style={{ color: "var(--floodlight)", border: "1px solid var(--floodlight)" }}>C</span>
                 )}
                 {isViceCaptain && (
-                  <span className="text-[10px] font-black bg-white/80 text-black rounded px-1">V</span>
+                  <span className="font-mono text-[10px] font-black rounded px-1 text-white/60 border border-white/30">V</span>
                 )}
               </div>
               <DialogHeader>
@@ -141,10 +166,13 @@ export function PlayerCard({ player, isCaptain, isViceCaptain, isBench }: Player
             </div>
 
             {/* Availability dot */}
-            <div className={`absolute top-4 right-4 w-2 h-2 rounded-full ${
-              player.status === "a" ? "bg-emerald-400" :
-              player.status === "d" ? "bg-amber-400" : "bg-red-400"
-            }`} />
+            <div
+              className="absolute top-4 right-4 w-2 h-2 rounded-full"
+              style={{
+                background:
+                  player.status === "a" ? "var(--turf)" : player.status === "d" ? "var(--floodlight)" : "var(--offside)",
+              }}
+            />
           </div>
 
           {/* Stats */}
@@ -168,8 +196,8 @@ export function PlayerCard({ player, isCaptain, isViceCaptain, isBench }: Player
             )}
             <StatRow label="Bonus" value={player.bonus} />
             {player.news && (
-              <div className="mt-3 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-2">
-                <p className="text-amber-400 text-[11px] leading-relaxed">{player.news}</p>
+              <div className="mt-3 rounded-lg bg-floodlight/10 border border-floodlight/25 px-3 py-2">
+                <p className="text-floodlight text-[11px] leading-relaxed">{player.news}</p>
               </div>
             )}
           </div>

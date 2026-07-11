@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "nexus-ui": {
+      "source": "victorcodess/nexus-ui",
+      "sourceType": "github",
+      "skillPath": "skills/nexus-ui/SKILL.md",
+      "computedHash": "28eb33bcc92cd5cf64a8fe7a37221a8f0e284a073a8b48d6ea5f4463c2d7af05"
+    }
+  }
+}

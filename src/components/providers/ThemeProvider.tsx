@@ -10,6 +10,15 @@ interface ThemeProviderProps {
 
 /** Maps ThemeId → CSS variable values applied to :root */
 const THEME_VARS: Record<ThemeId, Record<string, string>> = {
+  turf: {
+    "--accent-primary": "#1e6f4c",
+    "--accent-secondary": "#e7a33e",
+    "--accent-glow": "rgba(30,111,76,0.25)",
+    "--app-bg": "#0b0e11",
+    "--surface": "rgba(255,255,255,0.04)",
+    "--surface-raised": "rgba(255,255,255,0.07)",
+    "--border-theme": "rgba(255,255,255,0.08)",
+  },
   default: {
     "--accent-primary": "#7c3aed",
     "--accent-secondary": "#a855f7",
@@ -76,7 +85,7 @@ const THEME_VARS: Record<ThemeId, Record<string, string>> = {
 };
 
 function applyTheme(theme: ThemeId) {
-  const vars = THEME_VARS[theme] ?? THEME_VARS.default;
+  const vars = THEME_VARS[theme] ?? THEME_VARS.turf;
   const root = document.documentElement;
   for (const [prop, value] of Object.entries(vars)) {
     root.style.setProperty(prop, value);

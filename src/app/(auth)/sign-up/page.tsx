@@ -1,5 +1,5 @@
-import { SignUpForm } from '@/components/auth/SignUpForm';
+import { AuthForm } from '@/components/auth/AuthForm';
 
 export default function SignUpPage() {
-  return <SignUpForm />;
+  return <AuthForm initialMode="sign-up" />;
 }

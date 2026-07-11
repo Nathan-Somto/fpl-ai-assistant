@@ -382,6 +382,10 @@ export interface ProcessedTeamData {
   currentGameweek: number;
   favouriteTeamCode: number | null;
   favouriteTeamName: string | null;
+  // Unix epoch (seconds) of the next upcoming deadline, or null if the season has none left
+  nextDeadlineEpoch: number | null;
+  // True when the current gameweek's deadline has passed but it isn't finished yet
+  isGameweekLive: boolean;
 }
 
 export interface FPLError {

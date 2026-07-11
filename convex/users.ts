@@ -59,6 +59,41 @@ export const updateUserFplId = mutation({
   },
 });
 
+// Persists all onboarding-flow answers in one write and marks onboarding complete
+export const completeOnboarding = mutation({
+  args: {
+    clerkId: v.string(),
+    fplId: v.optional(v.string()),
+    experienceLevel: v.optional(v.string()),
+    seasonGoal: v.optional(v.string()),
+    focusAreas: v.optional(v.array(v.string())),
+    riskProfile: v.optional(v.string()),
+    notificationPrefs: v.optional(v.array(v.string())),
+    favoriteClub: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
+      .unique();
+    if (!user) throw new Error("User not found");
+
+    const patch: Record<string, unknown> = {
+      onboardingComplete: true,
+      updatedAt: Date.now(),
+    };
+    if (args.fplId !== undefined) patch.fplId = args.fplId;
+    if (args.experienceLevel !== undefined) patch.experienceLevel = args.experienceLevel;
+    if (args.seasonGoal !== undefined) patch.seasonGoal = args.seasonGoal;
+    if (args.focusAreas !== undefined) patch.focusAreas = args.focusAreas;
+    if (args.riskProfile !== undefined) patch.riskProfile = args.riskProfile;
+    if (args.notificationPrefs !== undefined) patch.notificationPrefs = args.notificationPrefs;
+    if (args.favoriteClub !== undefined) patch.favoriteClub = args.favoriteClub;
+
+    await ctx.db.patch(user._id, patch);
+  },
+});
+
 // Update FPL ID without touching onboardingComplete (e.g. from settings)
 export const updateFplId = mutation({
   args: {

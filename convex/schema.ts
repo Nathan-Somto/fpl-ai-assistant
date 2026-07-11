@@ -14,8 +14,15 @@ export default defineSchema({
     assistantName: v.optional(v.string()),      
     themeId: v.optional(v.string()),            
 
-    targetRank: v.optional(v.number()),          
-    seasonGoal: v.optional(v.string()),          
+    targetRank: v.optional(v.number()),
+    seasonGoal: v.optional(v.string()),
+
+    // Onboarding personalization — see doc/REDESIGN_STRATEGY.md §5
+    experienceLevel: v.optional(v.string()),
+    focusAreas: v.optional(v.array(v.string())),
+    riskProfile: v.optional(v.string()),
+    notificationPrefs: v.optional(v.array(v.string())),
+    favoriteClub: v.optional(v.number()),
 
     createdAt: v.number(),
     updatedAt: v.optional(v.number()),
