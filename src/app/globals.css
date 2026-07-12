@@ -254,4 +254,78 @@
       animation: none !important;
     }
   }
+
+  /* Assistant workspace background — same ambient-glow technique as auth, toned down
+     and anchored near the bottom of the pane instead of the top (doc/ASSISTANT_DESIGN.md §2) */
+  @keyframes ambient-drift-soft {
+    0%, 100% { opacity: 0.5; transform: translate(0, 0) scale(1); }
+    50% { opacity: 0.7; transform: translate(0.5%, -1%) scale(1.02); }
+  }
+  .assistant-ambient::before,
+  .assistant-ambient::after {
+    content: "";
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(110px);
+    pointer-events: none;
+  }
+  .assistant-ambient::before {
+    bottom: -20%;
+    left: 10%;
+    width: 40vw;
+    height: 40vw;
+    max-width: 420px;
+    max-height: 420px;
+    background: color-mix(in srgb, var(--accent-primary) 6%, transparent);
+    animation: ambient-drift-soft 20s ease-in-out infinite;
+  }
+  .assistant-ambient::after {
+    bottom: -25%;
+    right: 5%;
+    width: 35vw;
+    height: 35vw;
+    max-width: 360px;
+    max-height: 360px;
+    background: color-mix(in srgb, var(--accent-secondary) 5%, transparent);
+    animation: ambient-drift-soft 24s ease-in-out infinite reverse;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .assistant-ambient::before, .assistant-ambient::after {
+      animation: none !important;
+    }
+  }
+  code {
+    counter-reset: line;
+  }
+  code .line::before {
+    counter-increment: line;
+    content: counter(line);
+    display: inline-block;
+    width: 1rem;
+    margin-right: 1.25rem;
+    text-align: right;
+    color: #737373;
+    padding-left: 0;
+    font-size: 14px;
+  }
+  code .line {
+    padding-left: 0px !important;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
+
+@source "../node_modules/streamdown/dist/index.js";
+
+@source "../node_modules/@streamdown/code/dist/*.js";
+
+@source "../node_modules/@streamdown/mermaid/dist/*.js";
+
+@source "../node_modules/@streamdown/math/dist/*.js";
+
+@source "../node_modules/@streamdown/cjk/dist/*.js";

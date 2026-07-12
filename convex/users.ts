@@ -142,8 +142,9 @@ export const updatePreferences = mutation({
     themeId: v.optional(v.string()),
     targetRank: v.optional(v.number()),
     seasonGoal: v.optional(v.string()),
+    riskProfile: v.optional(v.string()),
   },
-  handler: async (ctx, { clerkId, assistantName, themeId, targetRank, seasonGoal }) => {
+  handler: async (ctx, { clerkId, assistantName, themeId, targetRank, seasonGoal, riskProfile }) => {
     const user = await ctx.db
       .query("users")
       .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
@@ -155,6 +156,7 @@ export const updatePreferences = mutation({
     if (themeId !== undefined) patch.themeId = themeId;
     if (targetRank !== undefined) patch.targetRank = targetRank;
     if (seasonGoal !== undefined) patch.seasonGoal = seasonGoal;
+    if (riskProfile !== undefined) patch.riskProfile = riskProfile;
 
     await ctx.db.patch(user._id, patch);
   },

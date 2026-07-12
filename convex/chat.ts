@@ -77,7 +77,36 @@ export const renameSession = mutation({
   },
 });
 
+export const deleteSession = mutation({
+  args: { sessionId: v.id("chatSessions") },
+  handler: async (ctx, { sessionId }) => {
+    const messages = await ctx.db
+      .query("chatMessages")
+      .withIndex("by_session_id", (q) => q.eq("sessionId", sessionId))
+      .collect();
+    for (const message of messages) await ctx.db.delete(message._id);
+    await ctx.db.delete(sessionId);
+  },
+});
+
 // ─── Queries ─────────────────────────────────────────────────────────────────
+
+export const listSessions = query({
+  args: { clerkId: v.string() },
+  handler: async (ctx, { clerkId }) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
+      .unique();
+    if (!user) return [];
+
+    return await ctx.db
+      .query("chatSessions")
+      .withIndex("by_user_updated", (q) => q.eq("userId", user._id))
+      .order("desc")
+      .collect();
+  },
+});
 
 export const getSessionMessages = query({
   args: { sessionId: v.id("chatSessions") },

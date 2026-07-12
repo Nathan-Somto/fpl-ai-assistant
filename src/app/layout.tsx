@@ -34,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-      <html lang="en">
+      <html lang="en" className="dark">
         <body
           className={`${archivo.variable} ${plexSans.variable} ${plexMono.variable} font-sans antialiased`}
         >

@@ -19,7 +19,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Projections", href: null, icon: LineChart },
   { label: "Builder", href: null, icon: Hammer },
   { label: "Compare", href: null, icon: GitCompare },
-  { label: "Assistant", href: null, icon: Sparkles },
+  { label: "Assistant", href: "/assistant", icon: Sparkles },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
@@ -29,8 +29,8 @@ const EXPANDED_W = 76;
 const COLLAPSED_W = 60;
 
 /** Lean icon rail — labels sit under the icons rather than beside them, which is what
- *  keeps this narrow in both states. Projections/Builder/Compare/Assistant are disabled
- *  "Soon" items — those pages don't exist yet, this is dashboard-scoped work, not a place
+ *  keeps this narrow in both states. Projections/Builder/Compare are disabled "Soon"
+ *  items — those pages don't exist yet, this is dashboard-scoped work, not a place
  *  to invent new routes. Hidden below md; BottomTabNav covers mobile instead. */
 export function Sidebar() {
   const pathname = usePathname();
