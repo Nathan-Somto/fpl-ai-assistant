@@ -386,6 +386,8 @@ export interface ProcessedTeamData {
   nextDeadlineEpoch: number | null;
   // True when the current gameweek's deadline has passed but it isn't finished yet
   isGameweekLive: boolean;
+  // "pre": GW1 hasn't happened yet. "active": season in progress. "off": every gameweek finished.
+  seasonState: "pre" | "active" | "off";
 }
 
 export interface FPLError {

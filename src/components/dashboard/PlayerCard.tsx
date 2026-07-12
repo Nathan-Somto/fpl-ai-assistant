@@ -4,12 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import type { ProcessedPlayer } from "@/services/fpl/types";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { PlayerDetailDialog } from "@/components/dashboard/PlayerDetailDialog";
 
 interface PlayerCardProps {
   player: ProcessedPlayer;
@@ -30,17 +25,10 @@ function getJerseyUrl(teamCode: number, isGk: boolean) {
   return `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${teamCode}${type}-110.png`;
 }
 
-function StatRow({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="flex justify-between items-center py-1.5 border-b border-white/5 last:border-0">
-      <span className="text-white/50 text-xs">{label}</span>
-      <span className="text-white text-xs font-semibold">{value}</span>
-    </div>
-  );
-}
-
-/** Presentational marker — hover preview + tap-to-inspect. Drag is handled by the
- *  dnd-kit wrapper (SortablePlayerSlot) one level up; this component knows nothing about it. */
+/** Presentational marker — hover preview + tap-to-inspect (opens the shared PlayerDetailDialog).
+ *  Drag is handled by the dnd-kit wrapper (SortablePlayerSlot) one level up; this component
+ *  knows nothing about it. The pitch marker still shows the jersey — only the detail modal
+ *  switched to the player's official photo. */
 export function PlayerCard({ player, isCaptain, isViceCaptain, isBench }: PlayerCardProps) {
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -95,6 +83,14 @@ export function PlayerCard({ player, isCaptain, isViceCaptain, isBench }: Player
               {isCaptain ? "C" : "V"}
             </span>
           )}
+
+          {/* Injury / suspension / doubt indicator — only shown when there's actually a concern */}
+          {player.status !== "a" && (
+            <span
+              className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full"
+              style={{ background: player.status === "d" ? "var(--floodlight)" : "var(--offside)" }}
+            />
+          )}
         </div>
 
         <div className="bg-dugout/70 backdrop-blur-sm border border-white/10 rounded px-1.5 py-0.5 w-14 text-center">
@@ -125,84 +121,7 @@ export function PlayerCard({ player, isCaptain, isViceCaptain, isBench }: Player
         </AnimatePresence>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="border border-border-theme bg-surface-raised text-white max-w-sm p-0 overflow-hidden">
-          {/* Hero */}
-          <div
-            className="relative flex items-end gap-4 px-5 pt-6 pb-4"
-            style={{
-              background:
-                "linear-gradient(135deg, var(--dugout) 0%, color-mix(in srgb, var(--accent-primary) 30%, var(--dugout)) 100%)",
-            }}
-          >
-            <Image
-              src={jerseyUrl}
-              alt={player.team_short_name}
-              width={64}
-              height={72}
-              className="drop-shadow-2xl object-contain shrink-0"
-              unoptimized
-            />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className={`text-[10px] font-bold uppercase tracking-wider ${pos.text}`}>
-                  {pos.label}
-                </span>
-                {isCaptain && (
-                  <span className="font-mono text-[10px] font-black rounded px-1" style={{ color: "var(--floodlight)", border: "1px solid var(--floodlight)" }}>C</span>
-                )}
-                {isViceCaptain && (
-                  <span className="font-mono text-[10px] font-black rounded px-1 text-white/60 border border-white/30">V</span>
-                )}
-              </div>
-              <DialogHeader>
-                <DialogTitle className="text-white text-left text-base font-black leading-tight">
-                  {player.first_name} {player.second_name}
-                </DialogTitle>
-              </DialogHeader>
-              <p className="text-white/50 text-xs mt-0.5">
-                {player.team_name} · {player.price_formatted}
-              </p>
-            </div>
-
-            {/* Availability dot */}
-            <div
-              className="absolute top-4 right-4 w-2 h-2 rounded-full"
-              style={{
-                background:
-                  player.status === "a" ? "var(--turf)" : player.status === "d" ? "var(--floodlight)" : "var(--offside)",
-              }}
-            />
-          </div>
-
-          {/* Stats */}
-          <div className="px-5 py-4">
-            <StatRow label="GW Points"     value={player.event_points} />
-            <StatRow label="Total Points"  value={player.total_points} />
-            <StatRow label="Form"          value={player.form} />
-            <StatRow label="Points / Game" value={player.points_per_game} />
-            <StatRow label="Selected By"   value={`${player.selected_by_percent}%`} />
-            {player.element_type !== 1 && (
-              <>
-                <StatRow label="Goals"   value={player.goals_scored} />
-                <StatRow label="Assists" value={player.assists} />
-              </>
-            )}
-            {player.element_type === 1 && (
-              <>
-                <StatRow label="Clean Sheets" value={player.clean_sheets} />
-                <StatRow label="Saves"        value={player.saves} />
-              </>
-            )}
-            <StatRow label="Bonus" value={player.bonus} />
-            {player.news && (
-              <div className="mt-3 rounded-lg bg-floodlight/10 border border-floodlight/25 px-3 py-2">
-                <p className="text-floodlight text-[11px] leading-relaxed">{player.news}</p>
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <PlayerDetailDialog player={player} isCaptain={isCaptain} isViceCaptain={isViceCaptain} open={open} onOpenChange={setOpen} />
     </>
   );
 }

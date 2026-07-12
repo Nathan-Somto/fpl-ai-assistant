@@ -21,7 +21,7 @@ export function BottomTabNav() {
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border-theme bg-app-bg/90 backdrop-blur-xl">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border-theme bg-app-bg/90 backdrop-blur-xl">
       <div className="max-w-5xl mx-auto flex h-16 items-center">
         {TABS.map(({ label, href, icon: Icon }) => {
           const active = pathname.startsWith(href);

@@ -64,6 +64,7 @@
 }
 
 :root {
+  --sidebar-w: 76px;
   --radius: 0.375rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);

@@ -206,7 +206,12 @@ class FPLApiClient {
       const isGameweekLive = currentEvent
         ? !currentEvent.finished && currentEvent.deadline_time_epoch <= nowSeconds
         : false;
-      
+
+      // The countdown must never just disappear — figure out which part of the season we're in.
+      const seasonStarted = events.some((e) => e.is_previous || e.is_current || e.finished);
+      const seasonEnded = events.length > 0 && events.every((e) => e.finished);
+      const seasonState: 'pre' | 'active' | 'off' = seasonEnded ? 'off' : !seasonStarted ? 'pre' : 'active';
+
       // Process player data
       const processedPlayers: ProcessedPlayer[] = picks.map(pick => {
         const player = players.find(p => p.id === pick.element);
@@ -267,6 +272,7 @@ class FPLApiClient {
         favouriteTeamName: favouriteTeam?.name ?? null,
         nextDeadlineEpoch: nextEvent?.deadline_time_epoch ?? null,
         isGameweekLive,
+        seasonState,
       };
 
       return {
