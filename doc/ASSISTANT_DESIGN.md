@@ -13,7 +13,7 @@ This spec covers product/UX design only. No implementation in this pass.
 Two older planning docs already exist for this feature and are being explicitly reconciled here, not silently ignored:
 
 - **`doc/AI_ASSISTANT_UI_IMPLEMENTATION_PLAN.md`** — describes a mobile-first floating-button + bottom-sheet chat pattern. **Superseded by this spec's presentation layer.** The floating button and bottom sheet are replaced by a dedicated `/assistant` page (see §1). Reasoning below.
-- **`doc/AI_ASSISTANT_ARCHITECTURE_IMPLEMENTATION_PLAN.md`** — describes the backend flow: Convex actions calling the Vercel AI SDK's `streamText()`, streaming persisted to the existing `chatSessions`/`chatMessages` tables. **Still compatible and should be reused as-is where accurate.** The existing schema already has `chatMessages.role: "user" | "assistant" | "tool"` plus optional `toolName`/`toolInput`/`toolOutput` fields — it already anticipated tool-calling. Verify the exact provider/model configuration against whatever `src/components/settings/` currently exposes at implementation time, since that doc predates some of the current Settings UI.
+- **`doc/AI_ASSISTANT_ARCHITECTURE_IMPLEMENTATION_PLAN.md`** — describes the backend flow: Convex actions calling the Vercel AI SDK's `streamText()`, streaming persisted to the existing `chatSessions`/`chatMessages` tables. **The streaming/persistence mechanics are still compatible; the provider/key model described there is not and must not be carried forward.** That doc's client layer explicitly passes a per-user "encrypted API key + provider + model" from `localStorage` into the Convex action — i.e. bring-your-own-key. That's the wrong direction now: see "AI Provider & Billing Model" below. The schema point still holds — `chatMessages.role: "user" | "assistant" | "tool"` plus optional `toolName`/`toolInput`/`toolOutput` fields already anticipated tool-calling and needs no change.
 
 ## Key decisions (already made, not open questions)
 
@@ -21,6 +21,17 @@ Two older planning docs already exist for this feature and are being explicitly 
 - **Personality**: a small preset selector (not a custom-prompt field, not trait sliders) — three presets, **Cautious / Balanced / Bold**, mapped 1:1 onto the `riskProfile` field already captured at onboarding. New users arrive with a persona already set. Personality changes tone and framing only — never the underlying facts, scores, or recommendations, which come from the same scoring functions the dashboard uses.
 - **Memory**: per-conversation context only for v1. No automatic cross-session memory. Cross-session reference happens only when the user explicitly asks, via a `searchPastConversations` tool (§7, §9).
 - **Conversation routing**: client-side state within `/assistant`, not `/assistant/[id]` routes, for v1. A URL param for deep-linking a specific conversation is a straightforward later addition, not needed now.
+
+---
+
+## 0. AI Provider & Billing Model
+
+**This is a correction to the older architecture doc, stated explicitly because it changes several downstream decisions.** This product is moving toward a paid SaaS model — users will eventually pay for access, via Clerk Billing (already a project dependency). That means:
+
+- **The app holds its own LLM provider API key(s), server-side** (Convex environment variables / secrets). Users never enter, see, or manage a provider API key. This replaces the older architecture doc's per-user "encrypted key in localStorage, passed to the Convex action" flow entirely — that flow is bring-your-own-key, which is the model being moved away from.
+- **Existing code note**: `src/components/settings/ApiKeySection.tsx` and `useSettings` currently implement exactly that BYOK flow (a user-pasted key, obfuscated with a hardcoded XOR key in localStorage — already flagged as a rough edge in `CLAUDE.md`). That component's purpose goes away under this model and should be removed or repurposed at implementation time, not left in place alongside a server-held-key architecture.
+- **Access is plan-gated, not key-gated.** Whether a user can use the Assistant at all, which model tier they get, and how much usage they're allowed per period are functions of their subscription, not a key they supplied. Settings' "AI Configuration" section changes shape accordingly: no API key field; a model/tier selector may remain if the plan structure offers meaningfully different models per tier, but it selects among *entitled* options, not an arbitrary provider key.
+- **Full billing UI is explicitly out of scope for this spec** (see "Out of Scope"). Plan management, checkout, Clerk Billing integration, and pricing itself need their own design pass. What *is* in scope here is making sure the Assistant's own UX doesn't contradict this direction and has a designed response for the one moment that unavoidably intersects with it: a user hitting a usage limit (§13).
 
 ---
 
@@ -32,7 +43,7 @@ Two older planning docs already exist for this feature and are being explicitly 
   dashboard's floating Sparkles button: navigates here (no longer a placeholder)
 ```
 
-No sub-routes per conversation in v1. Settings gains one new field (persona) in the existing AI Configuration section, alongside the API key, model selector, and assistant name that already live there.
+No sub-routes per conversation in v1. Settings gains one new field (persona) in the existing AI Configuration section, alongside the model selector and assistant name that already live there — the API key field goes away under the provider model in §0.
 
 ## 2. Page Layout
 
@@ -141,7 +152,7 @@ Three presets — **Cautious / Balanced / Bold** — mapped directly onto the ex
 
 Guardrail, stated explicitly because it matters: **personality affects tone and framing, never the underlying facts.** "Bold" leans into confidently recommending differentials and aggressive chip timing; "Cautious" hedges more and favors proven picks — but the xP numbers, fixture difficulty, and scores are identical regardless of persona.
 
-Location: added as a fourth field in Settings → AI Configuration, alongside the existing API key, model selector, and assistant name — reusing an existing surface rather than inventing a new settings location. A small read-only persona indicator in the assistant workspace header opens a quick-switch popover for convenience (reusing the sliding `layoutId` pill pattern already built for `BestPlayersToBuyTabs` / `GameweekProgressionChart`'s tabs), but Settings remains the source of truth.
+Location: added as a new field in Settings → AI Configuration, alongside the existing model selector and assistant name (no API key field — see §0) — reusing an existing surface rather than inventing a new settings location. A small read-only persona indicator in the assistant workspace header opens a quick-switch popover for convenience (reusing the sliding `layoutId` pill pattern already built for `BestPlayersToBuyTabs` / `GameweekProgressionChart`'s tabs), but Settings remains the source of truth.
 
 ## 11. Empty State
 
@@ -162,8 +173,8 @@ Reuse the error visual language that already exists — `border-offside/30 bg-of
 
 - **A tool call fails** (e.g. FPL data unreachable): that specific tool card shows a failed state in offside red with an honest message ("Couldn't fetch fixture data") and its own retry. The assistant should say it couldn't check something rather than answer as if it had — consistent with this project's standing principle of never manufacturing data.
 - **Streaming drops mid-response**: whatever text already streamed stays visible — never discard a partial answer — with retry appended where it cut off.
-- **No API key configured / invalid**: a clear, actionable message pointing to Settings → AI Configuration, not a cryptic failure.
-- **Total connection failure**: the same full-pane offside-bordered banner already established elsewhere, not a new component.
+- **Total connection failure or provider outage** (the app's own server-side key/service has a problem — never framed as something the user needs to fix): the same full-pane offside-bordered banner already established elsewhere, not a new component.
+- **Usage limit reached / plan doesn't include Assistant access** — this is a distinct case from the two above and should not use the offside/error treatment. Hitting a plan boundary is expected, by-design behavior, not a failure — using the "something's broken" red would misrepresent it. Use the floodlight tone instead (this app's established "attention, action available" semantic, not "error"), with a direct, non-punitive message and an upgrade path — not a dead end. The specific upgrade flow (pricing, checkout) is out of scope here (§0), but the *moment* of hitting the limit is in scope and needs this designed now rather than falling back to a generic error by default.
 
 ## 14. Mobile Adaptation
 
@@ -210,5 +221,6 @@ No new animation vocabulary — everything reuses the motion system already esta
 - Persistent cross-session auto-memory (considered, deferred — see Key Decisions).
 - Trait-slider personality tuning (considered, deferred in favor of presets).
 - New routes for Projections/Builder/Compare (unrelated to this feature; those remain disabled "Soon" sidebar items per `doc/DASHBOARD_IMPLEMENTATION.md`).
-- Usage/cost visibility (raised in discussion as a possible future addition for a BYO-API-key model; not designed here).
+- **Full billing/subscription design** — plan tiers, pricing, Clerk Billing checkout integration, plan-management UI. §0 establishes the direction (server-held provider keys, plan-gated access) so this spec doesn't design against a contradicted assumption, but the billing product itself needs its own brainstorm and spec.
+- Usage/cost visibility as a persistent UI element (e.g. a running token/cost counter) — the *limit-reached moment* is designed (§13), but ongoing usage visibility during normal use is a separate, smaller follow-up decision, not designed here.
 - Any actual implementation — this document is design only.
