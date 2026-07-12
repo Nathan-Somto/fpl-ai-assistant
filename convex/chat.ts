@@ -1,5 +1,12 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, action } from "./_generated/server";
+import { api } from "./_generated/api";
+import { streamText } from "ai";
+import { getPersonaSystemPrompt } from "./lib/assistantPrompt";
+import { buildModelMessages, type StoredMessage } from "./lib/chatMessages";
+import { deriveSessionTitle } from "./lib/sessionTitle";
+import { getAssistantModel } from "./lib/aiProvider";
+import type { Id, Doc } from "./_generated/dataModel";
 
 // ─── Mutations ────────────────────────────────────────────────────────────────
 
@@ -79,5 +86,81 @@ export const getSessionMessages = query({
       .query("chatMessages")
       .withIndex("by_session_timestamp", (q) => q.eq("sessionId", sessionId))
       .collect();
+  },
+});
+
+// ─── Actions ─────────────────────────────────────────────────────────────────
+
+export const sendMessage = action({
+  args: {
+    clerkId: v.string(),
+    sessionId: v.optional(v.id("chatSessions")),
+    message: v.string(),
+  },
+  returns: v.object({
+    sessionId: v.id("chatSessions"),
+    assistantMessageId: v.id("chatMessages"),
+  }),
+  handler: async (
+    ctx,
+    { clerkId, sessionId, message }
+  ): Promise<{ sessionId: Id<"chatSessions">; assistantMessageId: Id<"chatMessages"> }> => {
+    const user: Doc<"users"> | null = await ctx.runQuery(api.users.getUserByClerkId, { clerkId });
+    if (!user) throw new Error("User not found");
+
+    let resolvedSessionId: Id<"chatSessions"> | undefined = sessionId;
+    const isNewSession = resolvedSessionId === undefined;
+    if (resolvedSessionId === undefined) {
+      resolvedSessionId = await ctx.runMutation(api.chat.createSession, {
+        clerkId,
+        fplIdSnapshot: user.fplId,
+      });
+    }
+    const sessionIdForRun: Id<"chatSessions"> = resolvedSessionId;
+
+    const priorMessages = isNewSession
+      ? []
+      : ((await ctx.runQuery(api.chat.getSessionMessages, {
+          sessionId: sessionIdForRun,
+        })) as StoredMessage[]);
+
+    await ctx.runMutation(api.chat.addMessage, {
+      sessionId: sessionIdForRun,
+      role: "user",
+      content: message,
+    });
+
+    if (isNewSession) {
+      await ctx.runMutation(api.chat.renameSession, {
+        sessionId: sessionIdForRun,
+        title: deriveSessionTitle(message),
+      });
+    }
+
+    const assistantMessageId: Id<"chatMessages"> = await ctx.runMutation(api.chat.addMessage, {
+      sessionId: sessionIdForRun,
+      role: "assistant",
+      content: "",
+    });
+
+    const systemPrompt = getPersonaSystemPrompt(user.riskProfile);
+    const modelMessages = buildModelMessages(priorMessages, message);
+
+    const result = streamText({
+      model: getAssistantModel(),
+      system: systemPrompt,
+      messages: modelMessages,
+    });
+
+    for await (const delta of result.textStream) {
+      await ctx.runMutation(api.chat.appendToMessage, {
+        messageId: assistantMessageId,
+        chunk: delta,
+      });
+    }
+
+    await ctx.runMutation(api.chat.touchSession, { sessionId: sessionIdForRun });
+
+    return { sessionId: sessionIdForRun, assistantMessageId };
   },
 });
